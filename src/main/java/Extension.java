@@ -23,7 +23,7 @@ public class Extension implements BurpExtension {
     @Override
     public void initialize(MontoyaApi api) {
         this.api = api;
-        api.extension().setName("WebSocket Notes Copier");
+        api.extension().setName("WebSocket Details Copier");
 
         api.userInterface().registerContextMenuItemsProvider(new ContextMenuItemsProvider() {
             @Override
