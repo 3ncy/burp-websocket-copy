@@ -1,6 +1,8 @@
 import burp.api.montoya.BurpExtension;
 import burp.api.montoya.MontoyaApi;
 import burp.api.montoya.proxy.ProxyWebSocketMessage;
+import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
+import burp.api.montoya.ui.contextmenu.WebSocketContextMenuEvent;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -22,6 +24,26 @@ public class Extension implements BurpExtension {
     public void initialize(MontoyaApi api) {
         this.api = api;
         api.extension().setName("WebSocket Notes Copier");
+
+        api.userInterface().registerContextMenuItemsProvider(new ContextMenuItemsProvider() {
+            @Override
+            public List<Component> provideMenuItems(WebSocketContextMenuEvent contextMenuEvent) {
+                JMenuItem copyNotesItem = new JMenuItem("Copy Notes of Selected Rows");
+
+                copyNotesItem.addActionListener(l -> {
+                    // Copy the notes of the selected rows in the main Proxy table to the clipboard
+                    String joined = contextMenuEvent.selectedWebSocketMessages()
+                            .stream()
+                            .map(msg -> msg.annotations().notes())
+                            .filter(n -> n != null && !n.isEmpty())
+                            .collect(Collectors.joining(System.lineSeparator()));
+                    Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+                    clipboard.setContents(new StringSelection(joined), null);
+                });
+
+                return List.of(copyNotesItem);
+            }
+        });
 
         JPanel panel = buildPanel();
         api.userInterface().registerSuiteTab("WS Notes", panel);
@@ -79,6 +101,7 @@ public class Extension implements BurpExtension {
             if (selectedRows.length == 0)
                 return;
 
+            // Agregate the notes of the selected rows in the separate table, join by newlines
             String joined = java.util.Arrays.stream(selectedRows)
                     .mapToObj(row -> currentMessages.get(row).annotations().notes())
                     .filter(n -> n != null && !n.isEmpty())
@@ -86,7 +109,6 @@ public class Extension implements BurpExtension {
 
             Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
             clipboard.setContents(new StringSelection(joined), null);
-            api.logging().logToOutput("Copied " + selectedRows.length + " note(s) to clipboard");
         }
     }
 }
