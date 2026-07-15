@@ -48,3 +48,9 @@ To quickly reload your extension in Burp:
 
 1. In Burp, go to **Extensions > Installed**.
 2. Hold `Ctrl` or `⌘`, and select the **Loaded** checkbox next to your extension.
+
+## Settings
+The extension settings can be found in Settings -> Extensions -> WebScoket Details Copier
+
+* `Reverse message order on copy`
+  * Does exactly what it says on the tin, makes the oldest selected message to appear as the first copied line.

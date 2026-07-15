@@ -3,6 +3,10 @@ import burp.api.montoya.MontoyaApi;
 import burp.api.montoya.proxy.ProxyWebSocketMessage;
 import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
 import burp.api.montoya.ui.contextmenu.WebSocketContextMenuEvent;
+import burp.api.montoya.ui.settings.SettingsPanelBuilder;
+import burp.api.montoya.ui.settings.SettingsPanelPersistence;
+import burp.api.montoya.ui.settings.SettingsPanelSetting;
+import burp.api.montoya.ui.settings.SettingsPanelWithData;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -12,6 +16,7 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class Extension implements BurpExtension {
 
@@ -19,6 +24,8 @@ public class Extension implements BurpExtension {
     private DefaultTableModel model;
     private JTable table;
     private List<ProxyWebSocketMessage> currentMessages;
+    private SettingsPanelWithData settings;
+    private static final String SETTINGS_KEY_REVERSE = "Reverse message order on copy";
 
     @Override
     public void initialize(MontoyaApi api) {
@@ -32,11 +39,15 @@ public class Extension implements BurpExtension {
 
                 copyNotesItem.addActionListener(l -> {
                     // Copy the notes of the selected rows in the main Proxy table to the clipboard
-                    String joined = contextMenuEvent.selectedWebSocketMessages()
+                    Stream<String> notes = contextMenuEvent.selectedWebSocketMessages()
                             .stream()
                             .map(msg -> msg.annotations().notes())
-                            .filter(n -> n != null && !n.isEmpty())
-                            .collect(Collectors.joining(System.lineSeparator()));
+                            .filter(n -> n != null && !n.isEmpty());
+                    if (settings.getBoolean(SETTINGS_KEY_REVERSE)) {
+                        notes = notes.sorted((a, b) -> -1); // Reverse the order
+                    }
+
+                    String joined = notes.collect(Collectors.joining(System.lineSeparator()));
                     Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
                     clipboard.setContents(new StringSelection(joined), null);
                 });
@@ -50,6 +61,16 @@ public class Extension implements BurpExtension {
 
         // Populate once at load; refresh via the button below whenever needed
         refreshTable();
+
+        // Settings
+        settings = SettingsPanelBuilder.settingsPanel()
+                .withPersistence(SettingsPanelPersistence.USER_SETTINGS)
+                .withTitle("WebSocket Details Copier Settings")
+                .withDescription("Settings for the WebSocket Details Copier extension")
+                .withSettings(
+                        SettingsPanelSetting.booleanSetting(SETTINGS_KEY_REVERSE, true))
+                .build();
+        api.userInterface().registerSettingsPanel(settings);
     }
 
     private JPanel buildPanel() {
@@ -101,11 +122,15 @@ public class Extension implements BurpExtension {
             if (selectedRows.length == 0)
                 return;
 
-            // Agregate the notes of the selected rows in the separate table, join by newlines
-            String joined = java.util.Arrays.stream(selectedRows)
+            // Agregate the notes of the selected rows in the separate table, join by
+            // newlines
+            Stream<String> notes = java.util.Arrays.stream(selectedRows)
                     .mapToObj(row -> currentMessages.get(row).annotations().notes())
-                    .filter(n -> n != null && !n.isEmpty())
-                    .collect(Collectors.joining(System.lineSeparator()));
+                    .filter(n -> n != null && !n.isEmpty());
+            if (settings.getBoolean(SETTINGS_KEY_REVERSE)) {
+                notes = notes.sorted((a, b) -> -1); // Reverse the order
+            }
+            String joined = notes.collect(Collectors.joining(System.lineSeparator()));
 
             Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
             clipboard.setContents(new StringSelection(joined), null);
